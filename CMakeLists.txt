@@ -17,14 +17,32 @@ set(SANITIZE_FLAGS -fsanitize=address,undefined -fno-omit-frame-pointer)
 add_compile_options("$<$<CONFIG:Debug>:${SANITIZE_FLAGS}>")
 add_link_options("$<$<CONFIG:Debug>:${SANITIZE_FLAGS}>")
 
+find_package(Threads REQUIRED)
+
 add_library(runtime STATIC
   net/socket.cpp
+  runtime/event_loop.cpp
+  runtime/io.cpp
 )
+target_link_libraries(runtime PUBLIC Threads::Threads)
+
+# Calls Jerome's, Fernando's and Cole's code (session/needs.hpp), so programs
+# linking it need their parts too; the step5 test supplies fakes.
+add_library(session STATIC
+  session/session.cpp
+)
+target_link_libraries(session PUBLIC runtime)
 target_include_directories(runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 enable_testing()
 
 function(add_step_test name)
+  # Tests are registered before they are written; skip any whose file
+  # does not exist yet instead of failing to configure.
+  if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${name}.cpp)
+    message(STATUS "Skipping ${name}: tests/${name}.cpp does not exist yet")
+    return()
+  endif()
   add_executable(${name} tests/${name}.cpp)
   target_link_libraries(${name} PRIVATE runtime)
   target_include_directories(${name} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -36,13 +54,19 @@ add_step_test(step0_smoke)
 add_step_test(step1_socket)
 add_step_test(step2_task)
 add_step_test(step2_task_deep)
+add_step_test(step3_event_loop)
+add_step_test(step4_io)
+add_step_test(step5_session)
+if(TARGET step5_session)
+  target_link_libraries(step5_session PRIVATE session)
+endif()
 
 # GCC only turns symmetric transfer into a tail call when sibling-call
 # optimisation is on, and never under AddressSanitizer, so the deep-chain
 # test would overflow for reasons unrelated to task<T>. Build that one test
 # optimised with UBSan only on GCC. Clang (incl. Apple Clang) guarantees the
 # tail call and keeps the normal ASan build.
-if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND TARGET step2_task_deep)
   set_property(TARGET step2_task_deep PROPERTY COMPILE_OPTIONS
     -Wall -Wextra -Wpedantic -O2 -fsanitize=undefined -fno-omit-frame-pointer)
   set_property(TARGET step2_task_deep PROPERTY LINK_OPTIONS -fsanitize=undefined)
