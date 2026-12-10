@@ -8,7 +8,7 @@
 #include <string>
 #include <utility>
 
-namespace runtime {
+namespace rt {
 
 enum class level { debug, info, warn, error };
 
@@ -22,9 +22,14 @@ inline const char* level_name(level lv) noexcept {
     return "?";
 }
 
+// Set once when the program starts, before main() runs. (Recording it
+// lazily inside log() made the first message negative: the current time
+// was read before the start time existed.)
+inline const std::chrono::steady_clock::time_point program_start =
+    std::chrono::steady_clock::now();
+
 inline std::chrono::steady_clock::time_point log_epoch() noexcept {
-    static const auto start = std::chrono::steady_clock::now();
-    return start;
+    return program_start;
 }
 
 template <typename... Args>
