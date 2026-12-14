@@ -6,7 +6,7 @@
 //          Cole, download loop
 
 // Call every function here with co_await:
-//     net::client::socket s = co_await rt::connect(peer, std::chrono::seconds(5));
+//     net::socket s = co_await rt::connect(peer, std::chrono::seconds(5));
 //     co_await rt::write_all(s, request_bytes);
 //     co_await rt::read_exact(s, header);
 
@@ -49,34 +49,34 @@ public:
 const std::chrono::milliseconds no_timeout(0);
 
 // Opens a TCP connection to `peer`, with TCP_NODELAY on.
-task<net::client::socket> connect(net::client::endpoint peer,
+task<net::socket> connect(net::endpoint peer,
                                   std::chrono::milliseconds timeout = no_timeout);
 
 // Waits until at least one byte arrives, reads what is available (up to
 // buffer.size()) and returns how many bytes were read.
 // Returns 0 if the peer closed or reset the connection.
-task<std::size_t> read_some(const net::client::socket& s, std::span<std::byte> buffer,
+task<std::size_t> read_some(const net::socket& s, std::span<std::byte> buffer,
                             std::chrono::milliseconds timeout = no_timeout);
 
 // Reads exactly buffer.size() bytes. Throws connection_closed if the peer
 // closes the connection first.
-task<> read_exact(const net::client::socket& s, std::span<std::byte> buffer,
+task<> read_exact(const net::socket& s, std::span<std::byte> buffer,
                   std::chrono::milliseconds timeout = no_timeout);
 
 // Sends every byte in `data`. Throws connection_closed if the peer has
 // closed or reset the connection.
-task<> write_all(const net::client::socket& s, std::span<const std::byte> data,
+task<> write_all(const net::socket& s, std::span<const std::byte> data,
                  std::chrono::milliseconds timeout = no_timeout);
 
 // A connection accepted by accept().
 struct incoming_connection {
-    net::client::socket conn;
-    net::client::endpoint peer;
+    net::socket conn;
+    net::endpoint peer;
 };
 
 // Waits for the next incoming connection on a socket from
-// net::client::listen_tcp(). Only needed for seeding.
-task<incoming_connection> accept(const net::client::socket& listener);
+// net::listen_tcp(). Only needed for seeding.
+task<incoming_connection> accept(const net::socket& listener);
 
 // Pauses this coroutine (not the whole program) for `duration`.
 wait_operation sleep_for(std::chrono::milliseconds duration);

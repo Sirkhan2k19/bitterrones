@@ -38,56 +38,56 @@ static bool peer_went_away(const std::error_code& ec) {
     return ec == std::errc::broken_pipe || ec == std::errc::connection_reset;
 }
 
-task<net::client::socket> connect(net::client::endpoint peer, std::chrono::milliseconds timeout) {
+task<net::socket> connect(net::endpoint peer, std::chrono::milliseconds timeout) {
     std::error_code ec;
-    net::client::socket s = net::client::make_tcp_socket(peer.family(), ec);
+    net::socket s = net::make_tcp_socket(peer.family(), ec);
     if (ec) {
         throw std::system_error(ec, "socket");
     }
 
     std::string where = "connect to " + peer.to_string();
-    net::client::connect_status status = net::client::start_connect(s, peer, ec);
-    if (status == net::client::connect_status::failed) {
+    net::connect_status status = net::start_connect(s, peer, ec);
+    if (status == net::connect_status::failed) {
         throw std::system_error(ec, where);
     }
 
-    if (status == net::client::connect_status::in_progress) {
+    if (status == net::connect_status::in_progress) {
         bytes_since_suspend = 0;
         bool ready = co_await current_loop().wait_writable(s.native(), deadline_after(timeout));
         if (!ready) {
             throw timeout_error(where + " timed out");
         }
-        ec = net::client::finish_connect(s);
+        ec = net::finish_connect(s);
         if (ec) {
             throw std::system_error(ec, where);
         }
     }
 
     // Send small messages (request, have) at once instead of batching them.
-    ec = net::client::set_nodelay(s, true);
+    ec = net::set_nodelay(s, true);
     if (ec) {
         throw std::system_error(ec, "set TCP_NODELAY");
     }
     co_return std::move(s);
 }
 
-task<std::size_t> read_some(const net::client::socket& s, std::span<std::byte> buffer,
+task<std::size_t> read_some(const net::socket& s, std::span<std::byte> buffer,
                             std::chrono::milliseconds timeout) {
     clock::time_point deadline = deadline_after(timeout);
 
     while (true) {
-        net::client::io_result r = net::client::try_recv(s, buffer);
+        net::io_result r = net::try_recv(s, buffer);
 
-        if (r.status == net::client::io_status::ok) {
+        if (r.status == net::io_status::ok) {
             if (should_yield(r.n)) {
                 co_await yield_now();
             }
             co_return r.n;
         }
-        if (r.status == net::client::io_status::closed) {
+        if (r.status == net::io_status::closed) {
             co_return 0;
         }
-        if (r.status == net::client::io_status::error) {
+        if (r.status == net::io_status::error) {
             if (peer_went_away(r.ec)) {
                 co_return 0;
             }
@@ -103,7 +103,7 @@ task<std::size_t> read_some(const net::client::socket& s, std::span<std::byte> b
     }
 }
 
-task<> read_exact(const net::client::socket& s, std::span<std::byte> buffer,
+task<> read_exact(const net::socket& s, std::span<std::byte> buffer,
                   std::chrono::milliseconds timeout) {
     std::size_t done = 0;
     while (done < buffer.size()) {
@@ -116,15 +116,15 @@ task<> read_exact(const net::client::socket& s, std::span<std::byte> buffer,
     }
 }
 
-task<> write_all(const net::client::socket& s, std::span<const std::byte> data,
+task<> write_all(const net::socket& s, std::span<const std::byte> data,
                  std::chrono::milliseconds timeout) {
     clock::time_point deadline = deadline_after(timeout);
     std::size_t done = 0;
 
     while (done < data.size()) {
-        net::client::io_result r = net::client::try_send(s, data.subspan(done));
+        net::io_result r = net::try_send(s, data.subspan(done));
 
-        if (r.status == net::client::io_status::ok) {
+        if (r.status == net::io_status::ok) {
             done += r.n;
             deadline = deadline_after(timeout);  // progress restarts the idle timer
             if (should_yield(r.n)) {
@@ -132,7 +132,7 @@ task<> write_all(const net::client::socket& s, std::span<const std::byte> data,
             }
             continue;
         }
-        if (r.status == net::client::io_status::error) {
+        if (r.status == net::io_status::error) {
             if (peer_went_away(r.ec)) {
                 throw connection_closed("connection closed during write");
             }
@@ -148,12 +148,12 @@ task<> write_all(const net::client::socket& s, std::span<const std::byte> data,
     }
 }
 
-task<incoming_connection> accept(const net::client::socket& listener) {
+task<incoming_connection> accept(const net::socket& listener) {
     while (true) {
-        net::client::accept_result r = net::client::try_accept(listener);
+        net::accept_result r = net::try_accept(listener);
 
-        if (r.status == net::client::io_status::ok) {
-            std::error_code ec = net::client::set_nodelay(r.conn, true);
+        if (r.status == net::io_status::ok) {
+            std::error_code ec = net::set_nodelay(r.conn, true);
             if (ec) {
                 throw std::system_error(ec, "set TCP_NODELAY");
             }
@@ -162,7 +162,7 @@ task<incoming_connection> accept(const net::client::socket& listener) {
             result.peer = r.peer;
             co_return std::move(result);
         }
-        if (r.status == net::client::io_status::error) {
+        if (r.status == net::io_status::error) {
             throw std::system_error(r.ec, "accept");
         }
 

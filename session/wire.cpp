@@ -17,8 +17,8 @@
 using namespace std::chrono_literals;
 std::vector<bool> myBitField;
 
-peer::peer(const char *id, net::client::socket socket,
-           net::client::endpoint address)
+peer::peer(const char *id, net::socket socket,
+           net::endpoint address)
     : socket(std::move(socket)), address(address)
 {
     // A peer id is 20 raw bytes with no terminating zero.
@@ -216,7 +216,7 @@ peer_message decode_message(std::span<const std::byte> body, unsigned int piece_
     return m;
 }
 
-rt::task<peer_message> read_message(const net::client::socket& s,
+rt::task<peer_message> read_message(const net::socket& s,
                                     std::uint32_t piece_count,
                                     std::chrono::milliseconds idle_timeout)
 {

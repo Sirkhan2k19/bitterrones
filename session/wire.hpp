@@ -47,14 +47,14 @@ public:
     bool am_interested;
     bool peer_choking;
     bool peer_interested;
-    net::client::socket socket;
-    net::client::endpoint address;
+    net::socket socket;
+    net::endpoint address;
     std::vector<bool> bF;
     int uploadrate;
     // Timestamp fot last time unchoked
     std::chrono::system_clock::time_point last_unchoked;
-    peer(const char *id, net::client::socket socket,
-         net::client::endpoint address);
+    peer(const char *id, net::socket socket,
+         net::endpoint address);
     void sendChoke();
     void sendUnChocke();
     void sendInterested();
@@ -91,18 +91,18 @@ struct peer_message {
 
 // Sends our handshake and reads theirs on a connected socket.
 // Throws if theirs is malformed or has a different info hash. Returns their id.
-rt::task<peer_id> exchange_handshake(const net::client::socket& s,
+rt::task<peer_id> exchange_handshake(const net::socket& s,
                                      sha1_hash info_hash, peer_id my_id,
                                      std::chrono::milliseconds timeout);
 
 // Reads one message. Trims a bitfield to piece_count entries.
 // Throws rt::timeout_error if nothing arrives for idle_timeout.
-rt::task<peer_message> read_message(const net::client::socket& s,
+rt::task<peer_message> read_message(const net::socket& s,
                                     std::uint32_t piece_count,
                                     std::chrono::milliseconds idle_timeout);
 
 // Encodes and sends one message.
-rt::task<> send_message(const net::client::socket& s, peer_message message);
+rt::task<> send_message(const net::socket& s, peer_message message);
 
 // What the choking algorithm sees about one peer. The byte counts cover the
 // time since the previous call (about 10 s).

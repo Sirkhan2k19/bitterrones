@@ -15,7 +15,6 @@
 #include <sys/socket.h>
 
 namespace net {
-namespace client {
 
 // socket: owns one file descriptor and closes it when destroyed.
 // It can be moved but not copied, so exactly one object owns each fd.
@@ -40,9 +39,8 @@ private:
     int fd_ = -1;
 };
 
-// ---------------------------------------------------------------------------
+
 // endpoint: an IPv4 or IPv6 address plus a port.
-// ---------------------------------------------------------------------------
 class endpoint {
 public:
     endpoint() = default;
@@ -119,5 +117,4 @@ std::error_code set_nodelay(const socket& s, bool on);
 void ignore_sigpipe();
 endpoint local_endpoint(const socket& s, std::error_code& ec);
 
-} // namespace client
 } // namespace net

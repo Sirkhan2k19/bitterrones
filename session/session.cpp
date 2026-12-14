@@ -83,8 +83,8 @@ std::vector<int> choose_unchoked_peers(const std::vector<choke_candidate>& peers
 // it, so it lives as long as any of them still uses it.
 struct peer {
     int id = 0;
-    net::client::socket socket;
-    net::client::endpoint address;
+    net::socket socket;
+    net::endpoint address;
     bitfield pieces;
 
     bool am_choking = true;       // we don't let them download
@@ -112,11 +112,11 @@ struct session::impl {
     storage disk;
 
     std::vector<std::shared_ptr<peer>> peers;
-    std::deque<net::client::endpoint> addresses_to_try;
+    std::deque<net::endpoint> addresses_to_try;
     int connection_count = 0;  // connecting or connected, incoming and outgoing
     int next_peer_id = 1;
 
-    net::client::socket listener;
+    net::socket listener;
     unsigned short listening_port = 0;
     std::chrono::seconds announce_interval{1800};
     bool download_finished = false;
@@ -142,15 +142,15 @@ struct session::impl {
     rt::task<announce_response> announce_with_retries(announce_event event);
     rt::task<> reannounce_forever();
     rt::task<> announce_completed();
-    void add_addresses(const std::vector<net::client::endpoint>& addresses);
+    void add_addresses(const std::vector<net::endpoint>& addresses);
 
     // Connections
     void open_listener();
     rt::task<> accept_forever();
     void start_more_peers();
-    rt::task<> run_outgoing_peer(net::client::endpoint address);
+    rt::task<> run_outgoing_peer(net::endpoint address);
     rt::task<> run_incoming_peer(rt::incoming_connection in);
-    rt::task<> talk_to_peer(net::client::socket socket, net::client::endpoint address);
+    rt::task<> talk_to_peer(net::socket socket, net::endpoint address);
     rt::task<> peer_loop(std::shared_ptr<peer> p);
     void remove_peer(const std::shared_ptr<peer>& p);
 
@@ -255,8 +255,8 @@ rt::task<> session::impl::announce_completed() {
     }
 }
 
-void session::impl::add_addresses(const std::vector<net::client::endpoint>& addresses) {
-    for (const net::client::endpoint& address : addresses) {
+void session::impl::add_addresses(const std::vector<net::endpoint>& addresses) {
+    for (const net::endpoint& address : addresses) {
         addresses_to_try.push_back(address);
     }
 }
@@ -265,12 +265,12 @@ void session::impl::open_listener() {
     unsigned short last = std::max(options.listen_port, LAST_LISTEN_PORT);
     for (unsigned int port = options.listen_port; port <= last; port++) {
         std::error_code ec;
-        std::vector<net::client::endpoint> any =
-            net::client::resolve("0.0.0.0", static_cast<unsigned short>(port), ec);
+        std::vector<net::endpoint> any =
+            net::resolve("0.0.0.0", static_cast<unsigned short>(port), ec);
         if (ec || any.empty()) {
             continue;
         }
-        listener = net::client::listen_tcp(any[0], 16, ec);
+        listener = net::listen_tcp(any[0], 16, ec);
         if (!ec) {
             listening_port = static_cast<unsigned short>(port);
             rt::log(rt::level::info, "listening on port {}", listening_port);
@@ -303,16 +303,16 @@ rt::task<> session::impl::accept_forever() {
 
 void session::impl::start_more_peers() {
     while (connection_count < options.max_peers && !addresses_to_try.empty()) {
-        net::client::endpoint address = addresses_to_try.front();
+        net::endpoint address = addresses_to_try.front();
         addresses_to_try.pop_front();
         connection_count++;
         rt::spawn(run_outgoing_peer(address));
     }
 }
 
-rt::task<> session::impl::run_outgoing_peer(net::client::endpoint address) {
+rt::task<> session::impl::run_outgoing_peer(net::endpoint address) {
     try {
-        net::client::socket s = co_await rt::connect(address, options.connect_timeout);
+        net::socket s = co_await rt::connect(address, options.connect_timeout);
         co_await talk_to_peer(std::move(s), address);
     } catch (const std::exception& e) {
         rt::log(rt::level::debug, "peer {} ended: {}", address.to_string(), e.what());
@@ -331,7 +331,7 @@ rt::task<> session::impl::run_incoming_peer(rt::incoming_connection in) {
     start_more_peers();
 }
 
-rt::task<> session::impl::talk_to_peer(net::client::socket socket, net::client::endpoint address) {
+rt::task<> session::impl::talk_to_peer(net::socket socket, net::endpoint address) {
     std::shared_ptr<peer> p = std::make_shared<peer>();
     p->id = next_peer_id++;
     p->socket = std::move(socket);

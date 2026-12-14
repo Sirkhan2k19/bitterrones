@@ -29,7 +29,7 @@ struct announce_request {
 
 struct announce_response {
     std::chrono::seconds interval{1800};
-    std::vector<net::client::endpoint> peers;
+    std::vector<net::endpoint> peers;
 };
 
 // Sends one HTTP announce to url and returns the tracker's reply.

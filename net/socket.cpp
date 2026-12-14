@@ -21,7 +21,6 @@
 #endif
 
 namespace net {
-namespace client {
 
 // Error helpers
 
@@ -510,5 +509,4 @@ endpoint local_endpoint(const socket& s, std::error_code& ec) {
     return endpoint(reinterpret_cast<const sockaddr*>(&address), length);
 }
 
-} // namespace client
 } // namespace net

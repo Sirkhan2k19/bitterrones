@@ -83,20 +83,20 @@ rt::task<int> parse_port_or_default(std::string text) {
 
 // Parse peers returned by a tracker 
 
-rt::task<std::vector<net::client::endpoint>> parse_compact_peers(std::vector<std::byte> data) {
-    std::vector<net::client::endpoint> peers;
+rt::task<std::vector<net::endpoint>> parse_compact_peers(std::vector<std::byte> data) {
+    std::vector<net::endpoint> peers;
     for (std::size_t i = 0; i + 6 <= data.size(); i += 6) {
         std::span<const std::byte, 6> entry(data.data() + i, 6);
-        peers.push_back(net::client::endpoint::from_compact_ipv4(entry));
+        peers.push_back(net::endpoint::from_compact_ipv4(entry));
     }
     co_return peers;
 }
 
 rt::task<std::size_t> count_reachable_looking_peers(std::vector<std::byte> tracker_reply) {
-    std::vector<net::client::endpoint> peers = co_await parse_compact_peers(tracker_reply);
+    std::vector<net::endpoint> peers = co_await parse_compact_peers(tracker_reply);
 
     std::size_t count = 0;
-    for (const net::client::endpoint& peer : peers) {
+    for (const net::endpoint& peer : peers) {
         std::printf("  peer %s\n", peer.to_string().c_str());
         if (peer.port() != 0) {
             count++;
