@@ -1,4 +1,4 @@
-// A thin wrapper around the POSIX socket API (Linux and macOS).
+// A thin wrapper around the POSIX socket API
 //
 // All sockets are non-blocking. Nothing here throws: failures come back as a
 // std::error_code or as an io_status value.
@@ -17,10 +17,9 @@
 namespace net {
 namespace client {
 
-// ---------------------------------------------------------------------------
 // socket: owns one file descriptor and closes it when destroyed.
 // It can be moved but not copied, so exactly one object owns each fd.
-// ---------------------------------------------------------------------------
+
 class socket {
 public:
     socket() noexcept = default;
@@ -55,7 +54,7 @@ public:
     const sockaddr* data() const noexcept;
     socklen_t size() const noexcept { return len_; }
     int family() const noexcept;
-    std::uint16_t port() const noexcept;
+    unsigned short port() const noexcept;
     std::span<const std::byte> address_bytes() const noexcept;
     std::string to_string() const;
 
@@ -71,11 +70,9 @@ struct endpoint_hash {
     std::size_t operator()(const endpoint& e) const noexcept;
 };
 
-std::vector<endpoint> resolve(const std::string& host, std::uint16_t port, std::error_code& ec);
+std::vector<endpoint> resolve(const std::string& host, unsigned short port, std::error_code& ec);
 
-// ---------------------------------------------------------------------------
 // Results of non-blocking operations
-// ---------------------------------------------------------------------------
 enum class io_status {
     ok,           // n bytes were transferred
     would_block,  // nothing to do right now; try again later
@@ -89,9 +86,8 @@ struct io_result {
     std::error_code ec;
 };
 
-// ---------------------------------------------------------------------------
+
 // Connecting
-// ---------------------------------------------------------------------------
 socket make_tcp_socket(int family, std::error_code& ec);
 
 enum class connect_status { connected, in_progress, failed };
@@ -99,9 +95,8 @@ enum class connect_status { connected, in_progress, failed };
 connect_status start_connect(const socket& s, const endpoint& to, std::error_code& ec);
 std::error_code finish_connect(const socket& s);
 
-// ---------------------------------------------------------------------------
+
 // Listening and accepting
-// ---------------------------------------------------------------------------
 socket listen_tcp(const endpoint& bind_to, int backlog, std::error_code& ec);
 
 struct accept_result {
@@ -113,15 +108,13 @@ struct accept_result {
 
 accept_result try_accept(const socket& listener);
 
-// ---------------------------------------------------------------------------
+
 // Sending and receiving
-// ---------------------------------------------------------------------------
 io_result try_recv(const socket& sock, std::span<std::byte> buffer);
 io_result try_send(const socket& sock, std::span<const std::byte> buffer);
 
-// ---------------------------------------------------------------------------
+
 // Extras
-// ---------------------------------------------------------------------------
 std::error_code set_nodelay(const socket& s, bool on);
 void ignore_sigpipe();
 endpoint local_endpoint(const socket& s, std::error_code& ec);

@@ -25,11 +25,11 @@
 
 namespace bt {
 
-struct metainfo;  // Jerome, see session/needs.hpp
+struct metainfo;  // Jerome, see torrent/metainfo.hpp
 
 struct session_options {
     std::string download_dir = ".";
-    std::uint16_t listen_port = 6881;  // if busy, the next ports up to 6889 are tried
+    unsigned short listen_port = 6881;  // if busy, the next ports up to 6889 are tried
     int max_peers = 30;                // incoming and outgoing together
     int pipeline_depth = 5;            // block requests in flight per peer
     std::chrono::milliseconds connect_timeout{10000};  // connect + handshake
@@ -38,10 +38,10 @@ struct session_options {
 
 // A snapshot of progress for the CLI.
 struct session_stats {
-    std::uint32_t pieces_done = 0;
-    std::uint32_t pieces_total = 0;
-    std::uint64_t bytes_downloaded = 0;
-    std::uint64_t bytes_uploaded = 0;
+    unsigned int pieces_done = 0;
+    unsigned int pieces_total = 0;
+    unsigned long bytes_downloaded = 0;
+    unsigned long bytes_uploaded = 0;
     double download_rate = 0;  // bytes per second, over the last second
     double upload_rate = 0;
     int connected_peers = 0;

@@ -1,5 +1,6 @@
 // Session: announces, connects to peers, downloads, then seeds until stop().
-// Calls into Jerome's, Fernando's and Cole's code are declared in needs.hpp.
+// Calls into Jerome's (torrent/, tracker/), Fernando's (session/wire.hpp)
+// and Cole's (piece_picker/, storage/) code.
 
 #include "session/session.hpp"
 
@@ -14,14 +15,18 @@
 #include "runtime/event_loop.hpp"
 #include "runtime/io.hpp"
 #include "runtime/log.hpp"
-#include "session/needs.hpp"
+#include "piece_picker/piece_picker.hpp"
+#include "session/wire.hpp"
+#include "storage/storage.hpp"
+#include "torrent/metainfo.hpp"
+#include "tracker/tracker.hpp"
 
 using namespace std::chrono_literals;
 
 namespace bt {
 
 // The highest port tried when listen_port is busy (the classic BitTorrent range).
-static const std::uint16_t LAST_LISTEN_PORT = 6889;
+static const unsigned short LAST_LISTEN_PORT = 6889;
 
 // Waits between rounds of tracker attempts at startup, before giving up.
 static const std::chrono::seconds TRACKER_RETRY_WAITS[] = {5s, 15s, 45s};
@@ -93,10 +98,10 @@ struct peer {
     bool sending = false;             // a task is writing the outbox now
     bool closed = false;              // stop sending: the connection failed
 
-    std::uint64_t downloaded = 0;  // piece bytes they sent us
-    std::uint64_t uploaded = 0;    // piece bytes we sent them
-    std::uint64_t downloaded_at_last_choke = 0;
-    std::uint64_t uploaded_at_last_choke = 0;
+    unsigned long downloaded = 0;  // piece bytes they sent us
+    unsigned long uploaded = 0;    // piece bytes we sent them
+    unsigned long downloaded_at_last_choke = 0;
+    unsigned long uploaded_at_last_choke = 0;
 };
 
 struct session::impl {
@@ -112,15 +117,15 @@ struct session::impl {
     int next_peer_id = 1;
 
     net::client::socket listener;
-    std::uint16_t listening_port = 0;
+    unsigned short listening_port = 0;
     std::chrono::seconds announce_interval{1800};
     bool download_finished = false;
 
-    std::uint64_t downloaded = 0;      // piece bytes received
-    std::uint64_t uploaded = 0;        // piece bytes sent
-    std::uint64_t verified_bytes = 0;  // bytes in pieces that passed the hash check
-    std::uint64_t downloaded_last_second = 0;
-    std::uint64_t uploaded_last_second = 0;
+    unsigned long downloaded = 0;      // piece bytes received
+    unsigned long uploaded = 0;        // piece bytes sent
+    unsigned long verified_bytes = 0;  // bytes in pieces that passed the hash check
+    unsigned long downloaded_last_second = 0;
+    unsigned long uploaded_last_second = 0;
     double download_rate = 0;
     double upload_rate = 0;
 
@@ -153,7 +158,7 @@ struct session::impl {
     rt::task<> handle_message(std::shared_ptr<peer> p, peer_message message);
     rt::task<> handle_piece(std::shared_ptr<peer> p, peer_message message);
     rt::task<> handle_request(std::shared_ptr<peer> p, block_request block);
-    rt::task<> finish_piece(std::uint32_t piece_index);
+    rt::task<> finish_piece(unsigned int piece_index);
     void queue_message(const std::shared_ptr<peer>& p, peer_message message);
     rt::task<> send_outbox(std::shared_ptr<peer> p);
     void update_interest(const std::shared_ptr<peer>& p);
@@ -257,17 +262,17 @@ void session::impl::add_addresses(const std::vector<net::client::endpoint>& addr
 }
 
 void session::impl::open_listener() {
-    std::uint16_t last = std::max(options.listen_port, LAST_LISTEN_PORT);
-    for (std::uint32_t port = options.listen_port; port <= last; port++) {
+    unsigned short last = std::max(options.listen_port, LAST_LISTEN_PORT);
+    for (unsigned int port = options.listen_port; port <= last; port++) {
         std::error_code ec;
         std::vector<net::client::endpoint> any =
-            net::client::resolve("0.0.0.0", static_cast<std::uint16_t>(port), ec);
+            net::client::resolve("0.0.0.0", static_cast<unsigned short>(port), ec);
         if (ec || any.empty()) {
             continue;
         }
         listener = net::client::listen_tcp(any[0], 16, ec);
         if (!ec) {
-            listening_port = static_cast<std::uint16_t>(port);
+            listening_port = static_cast<unsigned short>(port);
             rt::log(rt::level::info, "listening on port {}", listening_port);
             return;
         }
@@ -366,61 +371,63 @@ void session::impl::remove_peer(const std::shared_ptr<peer>& p) {
     return_requests(p);
     picker.peer_removed(p->pieces);
     peers.erase(std::remove(peers.begin(), peers.end(), p), peers.end());
+    
     if (!p->am_choking) {
         update_unchoked();
     }
+
     request_more_from_all_peers();
 }
 
 rt::task<> session::impl::handle_message(std::shared_ptr<peer> p, peer_message message) {
-    std::uint32_t index = message.block.piece_index;
+    unsigned int index = message.block.piece_index;
 
     switch (message.type) {
-    case message_type::choke:
-        // A choking peer drops our pending requests, so others may take them.
-        p->peer_choking = true;
-        return_requests(p);
-        request_more_from_all_peers();
-        break;
-    case message_type::unchoke:
-        p->peer_choking = false;
-        break;
-    case message_type::interested:
-        p->peer_interested = true;
-        update_unchoked();
-        break;
-    case message_type::not_interested:
-        p->peer_interested = false;
-        update_unchoked();
-        break;
-    case message_type::have:
-        if (index < p->pieces.size() && !p->pieces[index]) {
-            p->pieces[index] = true;
-            picker.peer_has_piece(index);
+        case message_type::choke:
+            // A choking peer drops our pending requests, so others may take them.
+            p->peer_choking = true;
+            return_requests(p);
+            request_more_from_all_peers();
+            break;
+        case message_type::unchoke:
+            p->peer_choking = false;
+            break;
+        case message_type::interested:
+            p->peer_interested = true;
+            update_unchoked();
+            break;
+        case message_type::not_interested:
+            p->peer_interested = false;
+            update_unchoked();
+            break;
+        case message_type::have:
+            if (index < p->pieces.size() && !p->pieces[index]) {
+                p->pieces[index] = true;
+                picker.peer_has_piece(index);
+                update_interest(p);
+            }
+            break;
+        case message_type::bitfield:
+            p->pieces = message.pieces;
+            p->pieces.resize(picker.piece_count(), false);
+            picker.peer_added(p->pieces);
             update_interest(p);
-        }
-        break;
-    case message_type::bitfield:
-        p->pieces = message.pieces;
-        p->pieces.resize(picker.piece_count(), false);
-        picker.peer_added(p->pieces);
-        update_interest(p);
-        break;
-    case message_type::request:
-        co_await handle_request(p, message.block);
-        break;
-    case message_type::piece:
-        co_await handle_piece(p, std::move(message));
-        break;
-    case message_type::keep_alive:
-    case message_type::cancel:  // requests are answered at once, so nothing to cancel
-    case message_type::unknown:
-        break;
+            break;
+        case message_type::request:
+            co_await handle_request(p, message.block);
+            break;
+        case message_type::piece:
+            co_await handle_piece(p, std::move(message));
+            break;
+        case message_type::keep_alive:
+        case message_type::cancel:  // requests are answered at once, so nothing to cancel
+        case message_type::unknown:
+            break;
     }
 }
 
 rt::task<> session::impl::handle_request(std::shared_ptr<peer> p, block_request block) {
-    const std::uint32_t MAX_BLOCK = 128 * 1024;  // larger requests are refused by convention
+    const unsigned int MAX_BLOCK = 128 * 1024;  // larger requests are refused by convention
     bool allowed = !p->am_choking && block.piece_index < picker.piece_count() &&
                    picker.have()[block.piece_index] && block.length <= MAX_BLOCK;
     if (!allowed) {
@@ -441,12 +448,14 @@ rt::task<> session::impl::handle_piece(std::shared_ptr<peer> p, peer_message mes
     bool was_requested = false;
     for (std::size_t i = 0; i < p->requested.size(); i++) {
         block_request asked = p->requested[i];
+        
         if (asked.piece_index == message.block.piece_index && asked.offset == message.block.offset) {
             p->requested.erase(p->requested.begin() + static_cast<std::ptrdiff_t>(i));
             was_requested = true;
             break;
         }
     }
+    
     if (!was_requested) {
         co_return;
     }
@@ -459,9 +468,9 @@ rt::task<> session::impl::handle_piece(std::shared_ptr<peer> p, peer_message mes
     }
 }
 
-rt::task<> session::impl::finish_piece(std::uint32_t piece_index) {
+rt::task<> session::impl::finish_piece(unsigned int piece_index) {
     std::vector<std::byte> data = picker.take_piece(piece_index);
-    std::uint64_t size = data.size();
+    unsigned long size = data.size();
 
     bool ok = co_await disk.verify_and_write(piece_index, std::move(data));
     if (!ok) {

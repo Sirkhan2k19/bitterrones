@@ -86,7 +86,7 @@ static io_result make_failed_result(int error_number) {
 // expects:
 //   - non-blocking, so reads and writes return immediately;
 //   - close-on-exec, so child processes do not inherit it;
-//   - (macOS only) no SIGPIPE when writing to a closed connection.
+//   - macOS: no SIGPIPE when writing to a closed connection.
 //     Linux gets the same effect from the MSG_NOSIGNAL flag on send().
 static std::error_code configure_new_fd(int fd) {
     int flags = fcntl(fd, F_GETFL);
@@ -111,9 +111,9 @@ static std::error_code configure_new_fd(int fd) {
 }
 
 #ifdef __linux__
-static const int SEND_FLAGS = MSG_NOSIGNAL;
+    static const int SEND_FLAGS = MSG_NOSIGNAL;
 #else
-static const int SEND_FLAGS = 0;
+    static const int SEND_FLAGS = 0;
 #endif
 
 // socket
@@ -155,7 +155,7 @@ int socket::release() noexcept {
     return fd;
 }
 
-// endpoint: an IPv4 or IPv6 address plus a port
+// endpoint
 
 // The address is stored in a generic sockaddr_storage. These two helpers
 // view it as the IPv4 or IPv6 struct; only call them after checking family().
@@ -182,9 +182,11 @@ endpoint endpoint::from_compact_ipv4(std::span<const std::byte, 6> bytes) {
     sockaddr_in address;
     std::memset(&address, 0, sizeof(address));
     address.sin_family = AF_INET;
-#ifdef __APPLE__
-    address.sin_len = sizeof(address);
-#endif
+    
+    #ifdef __APPLE__
+        address.sin_len = sizeof(address);
+    #endif
+
     std::memcpy(&address.sin_addr, bytes.data(), 4);
     std::memcpy(&address.sin_port, bytes.data() + 4, 2);
 
@@ -202,7 +204,7 @@ int endpoint::family() const noexcept {
     return storage_.ss_family;
 }
 
-std::uint16_t endpoint::port() const noexcept {
+unsigned short endpoint::port() const noexcept {
     if (family() == AF_INET) {
         return ntohs(as_ipv4(storage_)->sin_port);
     }
@@ -280,7 +282,7 @@ std::size_t endpoint_hash::operator()(const endpoint& e) const noexcept {
 
 // Looks up a host name (or numeric address) and returns every distinct
 // address it maps to, IPv4 and IPv6.
-std::vector<endpoint> resolve(const std::string& host, std::uint16_t port,
+std::vector<endpoint> resolve(const std::string& host, unsigned short port,
                               std::error_code& ec) {
     addrinfo hints;
     std::memset(&hints, 0, sizeof(hints));

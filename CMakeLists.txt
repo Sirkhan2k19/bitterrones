@@ -26,7 +26,7 @@ add_library(runtime STATIC
 )
 target_link_libraries(runtime PUBLIC Threads::Threads)
 
-# Calls Jerome's, Fernando's and Cole's code (session/needs.hpp), so programs
+# Calls Jerome's, Fernando's and Cole's code (see session.cpp's includes), so programs
 # linking it need their parts too; the step5 test supplies fakes.
 add_library(session STATIC
   session/session.cpp

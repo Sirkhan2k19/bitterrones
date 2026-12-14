@@ -6,7 +6,8 @@
 #include <filesystem>
 #include <vector>
 
-#include "session/needs.hpp"
+#include "storage/storage.hpp"
+#include "torrent/sha1.hpp"
 
 using namespace bt;
 
