@@ -26,6 +26,10 @@ using namespace std::chrono_literals;
 
 namespace bt {
 
+void peer_added(const bitfield& pieces) {};
+void peer_has_piece(std::uint32_t piece_index) {};
+void peer_removed(const bitfield& pieces) {};
+
 // The highest port tried when listen_port is busy (the classic BitTorrent range).
 static const unsigned short LAST_LISTEN_PORT = 6889;
 
