@@ -1,7 +1,5 @@
 // The peer wire protocol and the choking algorithm.
 
-// Owner: Fernando
-// Used by: Siraj (session)
 #pragma once
 #include <bitset>
 #include <vector>

@@ -7,6 +7,10 @@ using namespace bt;
 static const std::uint32_t BLOCK_SIZE = 16384;
 enum { MISSING, REQUESTED, RECEIVED };
 
+void piece_picker::peer_added(const bitfield&) {}
+void piece_picker::peer_has_piece(std::uint32_t) {}
+void piece_picker::peer_removed(const bitfield&) {}
+
 piece_picker::piece_picker(const bt::metainfo& info) {
     piece_length_ = info.piece_length;
     total_length_ = info.total_length;

@@ -1,7 +1,5 @@
 // Small types shared by every part of the client.
 
-// Owner: Siraj
-// Used by: Jerome, Fernando, Cole, Siraj
 #pragma once
 
 #include <array>
@@ -23,7 +21,7 @@ struct block_request {
     unsigned int length = 0;
 };
 
-// Added by Jerome
+
 // One peer from a tracker response.
 struct PeerInfo {
     std::string ip;           // IP address or DNS name, as text

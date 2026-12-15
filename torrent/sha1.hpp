@@ -17,7 +17,6 @@
 
 namespace bt {
 
-sha1_hash sha1_of(std::vector<std::byte> data);
 struct metainfo;
 
 // SHA-1 of a block of raw bytes (binary-safe: zero bytes and bytes above 127 are fine).

@@ -5,27 +5,24 @@
 
 include(FetchContent)
 
+# No SYSTEM option below: CMake 3.25.1 (the class container) adds it to the
+# URL list and fails with "At least one entry of URL is a path".
+
 # fbdtemme/bencode calls find_package(fmt / gsl-lite / expected-lite CONFIG REQUIRED).
 # OVERRIDE_FIND_PACKAGE makes those calls pick up the copies downloaded here.
 FetchContent_Declare(fmt
-    GIT_REPOSITORY https://github.com/fmtlib/fmt.git
-    GIT_TAG        9.1.0
-    GIT_SHALLOW    TRUE
-    SYSTEM
+    URL https://github.com/fmtlib/fmt/archive/refs/tags/9.1.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     OVERRIDE_FIND_PACKAGE
 )
 FetchContent_Declare(gsl-lite
-    GIT_REPOSITORY https://github.com/gsl-lite/gsl-lite.git
-    GIT_TAG        v0.41.0
-    GIT_SHALLOW    TRUE
-    SYSTEM
+    URL https://github.com/gsl-lite/gsl-lite/archive/refs/tags/v0.41.0.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     OVERRIDE_FIND_PACKAGE
 )
 FetchContent_Declare(expected-lite
-    GIT_REPOSITORY https://github.com/martinmoene/expected-lite.git
-    GIT_TAG        v0.6.3
-    GIT_SHALLOW    TRUE
-    SYSTEM
+    URL https://github.com/martinmoene/expected-lite/archive/refs/tags/v0.6.3.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     OVERRIDE_FIND_PACKAGE
 )
 
@@ -35,9 +32,8 @@ set(BENCODE_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
 set(BENCODE_BUILD_DOCS       OFF CACHE BOOL "" FORCE)
 set(BENCODE_ENABLE_INSTALL   OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(bencode
-    GIT_REPOSITORY https://github.com/fbdtemme/bencode.git
-    GIT_TAG        d30b335336c02f43100930b73e1da3fb8a388927   
-    SYSTEM
+    URL https://github.com/fbdtemme/bencode/archive/d30b335336c02f43100930b73e1da3fb8a388927.tar.gz
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 
 FetchContent_MakeAvailable(fmt gsl-lite expected-lite bencode)

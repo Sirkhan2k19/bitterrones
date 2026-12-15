@@ -1,8 +1,5 @@
 // Running slow, blocking work (disk writes, SHA-1) off the event loop.
 
-// Owner: Siraj.
-// Used by: Cole for disk I/O and piece verification)
-
 // Anything that blocks (file I/O, hashing a whole piece) would freeze every
 // connection if it ran on the event loop thread. run_in_background() runs it
 // on a worker thread instead, and the coroutine continues on the loop thread
@@ -10,7 +7,7 @@
 
 //     bool ok = false;
 //     co_await rt::run_in_background([&] {
-//         ok = (sha1_of(piece_data) == expected_hash);
+//         ok = (sha1(piece_data) == expected_hash);
 //     });
 //     // back on the loop thread here; `ok` is set
 

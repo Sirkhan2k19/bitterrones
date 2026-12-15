@@ -30,7 +30,7 @@ add_library(runtime STATIC
   runtime/event_loop.cpp
   runtime/io.cpp
 )
-target_link_libraries(runtime PUBLIC Threads::Threads)
+target_link_libraries(runtime PUBLIC Threads::Threads fmt::fmt)
 target_include_directories(runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
 # Jerome's part: bencoding/bdecoding, SHA-1, .torrent parsing, HTTP tracker announce.

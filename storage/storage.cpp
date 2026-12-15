@@ -1,9 +1,9 @@
-#pragma once
 #include <fcntl.h>
 #include <unistd.h>
 
 #include <cstdint>
 #include <filesystem>
+#include <string_view>
 #include <vector>
 
 #include "storage/storage.hpp"
@@ -102,7 +102,8 @@ bool storage::read(int64_t off, uint8_t* out, size_t len) {
 // Check the SHA-1; if it matches, write the piece and return true.
 rt::task<bool> storage::verify_and_write(std::uint32_t piece_index,
                                          std::vector<std::byte> data) {
-    if (sha1_of(data) != piece_hashes_[piece_index]) {
+    std::string_view as_text(reinterpret_cast<const char*>(data.data()), data.size());
+    if (sha1(as_text) != piece_hashes_[piece_index]) {
         co_return false;
     }
 

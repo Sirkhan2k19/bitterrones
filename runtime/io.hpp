@@ -1,10 +1,5 @@
 // Waiting on the network and on timers, from inside a coroutine.
 
-// Owner: Siraj
-// Used by: Jerome, tracker HTTP requests
-//          Fernando, peer connections and timeouts
-//          Cole, download loop
-
 // Call every function here with co_await:
 //     net::socket s = co_await rt::connect(peer, std::chrono::seconds(5));
 //     co_await rt::write_all(s, request_bytes);

@@ -1,10 +1,10 @@
-// Logging: one function, std::format, timestamps from steady_clock measured
+// Logging: one function, fmt::format, timestamps from steady_clock measured
 // from program start. Later steps prefix messages with a connection id.
 #pragma once
 
 #include <chrono>
 #include <cstdio>
-#include <format>
+#include <fmt/format.h>  // std::format is missing from GCC 12, which the class container uses
 #include <string>
 #include <utility>
 
@@ -33,10 +33,10 @@ inline std::chrono::steady_clock::time_point log_epoch() noexcept {
 }
 
 template <typename... Args>
-void log(level lv, std::format_string<Args...> fmt, Args&&... args) {
+void log(level lv, fmt::format_string<Args...> fmt, Args&&... args) {
     using namespace std::chrono;
     const auto elapsed = duration_cast<microseconds>(steady_clock::now() - log_epoch());
-    const std::string msg = std::format(fmt, std::forward<Args>(args)...);
+    const std::string msg = fmt::format(fmt, std::forward<Args>(args)...);
     std::fprintf(stderr, "[%11.3f ms] %-5s %s\n",
                  static_cast<double>(elapsed.count()) / 1000.0,
                  level_name(lv), msg.c_str());
