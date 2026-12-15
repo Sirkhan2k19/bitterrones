@@ -1,4 +1,4 @@
-#include "cli/cli.hpp";
+#include "cli/cli.hpp"
 
 #include <getopt.h>
 
