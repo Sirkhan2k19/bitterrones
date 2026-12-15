@@ -74,7 +74,6 @@ namespace bt
 
     // Sends our handshake and reads theirs on a connected socket.
     // Throws if theirs is malformed or has a different info hash. Returns their id.
-    // TODO: need to add expected peer id to see if it matches
     rt::task<peer_id> exchange_handshake(const net::socket &s, sha1_hash info_hash,
                                          peer_id my_id, std::chrono::milliseconds timeout);
 
@@ -99,7 +98,6 @@ namespace bt
     };
 
     // The choking algorithm. Returns the ids of the peers to unchoke.
-    // session.cpp has a simple placeholder version; replace it with yours.
     std::vector<int> choose_unchoked_peers(const std::vector<choke_candidate> &peers,
                                            bool seeding);
 

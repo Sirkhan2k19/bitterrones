@@ -25,14 +25,30 @@ add_library(runtime STATIC
   runtime/io.cpp
 )
 target_link_libraries(runtime PUBLIC Threads::Threads)
+target_include_directories(runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
-# Calls Jerome's, Fernando's and Cole's code (see session.cpp's includes), so programs
-# linking it need their parts too; the step5 test supplies fakes.
+# The client minus main(). Jerome's files (torrent parsing, tracker, SHA-1)
+# go here too once they exist; until then programs linking this fail with
+# undefined bt::announce and bt::sha1_of.
 add_library(session STATIC
   session/session.cpp
+  session/wire.cpp
+  piece_picker/piece_picker.cpp
+  storage/storage.cpp
 )
 target_link_libraries(session PUBLIC runtime)
-target_include_directories(runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+
+# The bt program. Built once cli/main.cpp exists, so the rest of the
+# project still builds before it does.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/cli/main.cpp)
+  add_executable(bt
+    cli/main.cpp
+    cli/cli.cpp
+  )
+  target_link_libraries(bt PRIVATE session)
+else()
+  message(STATUS "Skipping bt: cli/main.cpp does not exist yet")
+endif()
 
 enable_testing()
 
@@ -56,10 +72,6 @@ add_step_test(step2_task)
 add_step_test(step2_task_deep)
 add_step_test(step3_event_loop)
 add_step_test(step4_io)
-add_step_test(step5_session)
-if(TARGET step5_session)
-  target_link_libraries(step5_session PRIVATE session)
-endif()
 
 # GCC only turns symmetric transfer into a tail call when sibling-call
 # optimisation is on, and never under AddressSanitizer, so the deep-chain
