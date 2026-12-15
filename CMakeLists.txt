@@ -1,13 +1,19 @@
-cmake_minimum_required(VERSION 3.20)
+cmake_minimum_required(VERSION 3.25)
 project(bt_runtime LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# Writes compile_commands.json into the build folder; VS Code reads it for code completion.
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
   set(CMAKE_BUILD_TYPE Debug CACHE STRING "Build type" FORCE)
 endif()
+
+# Third-party code: bencode (+ fmt, gsl-lite, expected-lite) downloaded at configure
+# time; OpenSSL and libcurl found on the system.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/dependencies.cmake)
 
 add_compile_options(-Wall -Wextra -Wpedantic)
 
@@ -27,6 +33,29 @@ add_library(runtime STATIC
 target_link_libraries(runtime PUBLIC Threads::Threads)
 target_include_directories(runtime PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 
+# Jerome's part: bencoding/bdecoding, SHA-1, .torrent parsing, HTTP tracker announce.
+# Headers sit next to their .cpp and are included from the repository root,
+# e.g. #include "torrent/metainfo.hpp".
+add_library(bt_enc STATIC
+  bencoding/bencode_util.cpp
+  torrent/sha1.cpp
+  torrent/metainfo.cpp
+  make_torrent/make_torrent.cpp
+  tracker/tracker.cpp
+  tracker/http_client.cpp
+)
+target_include_directories(bt_enc PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(bt_enc PUBLIC bencode::bencode OpenSSL::Crypto CURL::libcurl)
+
+# Small programs for checking bt_core by hand.
+add_executable(inspect_torrent inspect_torrent/inspect_torrent.cpp)
+add_executable(make_torrent make_torrent/make_torrent_tool.cpp)
+add_executable(tracker_announce tracker_announce/tracker_announce.cpp)
+foreach(tool inspect_torrent make_torrent tracker_announce)
+  target_link_libraries(${tool} PRIVATE bt_enc)
+endforeach()
+
+
 # The client minus main(). Jerome's files (torrent parsing, tracker, SHA-1)
 # go here too once they exist; until then programs linking this fail with
 # undefined bt::announce and bt::sha1_of.
@@ -36,7 +65,7 @@ add_library(session STATIC
   piece_picker/piece_picker.cpp
   storage/storage.cpp
 )
-target_link_libraries(session PUBLIC runtime)
+target_link_libraries(session PUBLIC runtime bt_enc)
 
 # The bt program. Built once cli/main.cpp exists, so the rest of the
 # project still builds before it does.

@@ -5,8 +5,8 @@
 #include <iostream>
 #include <string>
 
-#include "bt/metainfo.hpp"
-#include "bt/sha1.hpp"
+#include "torrent/metainfo.hpp"
+#include "torrent/sha1.hpp"
 
 namespace {
 
@@ -21,9 +21,9 @@ std::string join_path(const bt::FileEntry& file) {
     return out;
 }
 
-void print(const bt::TorrentMeta& meta) {
+void print(const bt::metainfo& meta) {
     std::cout << "name:          " << meta.name << '\n'
-              << "announce:      " << meta.announce << '\n'
+              << "announce:      " << meta.announce_url << '\n'
               << "info hash:     " << bt::to_hex(meta.info_hash) << '\n'
               << "mode:          " << (meta.single_file ? "single file" : "multi-file") << '\n'
               << "total size:    " << meta.total_length << " bytes\n"

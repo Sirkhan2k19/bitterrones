@@ -3,14 +3,14 @@
 // parse_announce_response                            (what we get back)
 // announce = build URL -> http_get (libcurl) -> parse
 
-#include "bt/tracker.hpp"
+#include "tracker/tracker.hpp"
 
 #include <random>
 #include <stdexcept>
 #include <string>
 
-#include "bt/bencode_util.hpp"
-#include "bt/http_client.hpp"
+#include "bencoding/bencode_util.hpp"
+#include "tracker/http_client.hpp"
 
 namespace bt {
 
@@ -71,7 +71,7 @@ PeerInfo dictionary_peer(const bencode::bview& value) {
     peer.port = static_cast<std::uint16_t>(port);
     if (entry.contains("peer id")) {    
         peer.peer_id = std::string(require_string(entry, "peer id"));
-        if (peer.peer_id.size() != kHashSize) {
+        if (peer.peer_id.size() != 20) {
             throw ParseError("peer 'peer id' must be 20 bytes");
         }
     }
@@ -81,7 +81,7 @@ PeerInfo dictionary_peer(const bencode::bview& value) {
 }
 
 // What we send
-peer_id make_peer_id() {
+peer_id make_peer_id2() {
     static constexpr std::string_view kChars =
         "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     std::random_device seed;                                   // OS randomness, used once as a seed
@@ -118,9 +118,7 @@ std::string build_announce_url(const announce_request& request) {
     if (!starts_with_ignoring_case(base, "http://") && !starts_with_ignoring_case(base, "https://")) {
         throw TrackerError("only http:// and https:// trackers are supported, not '" + base + "'");
     }
-    if (request.uploaded < 0 || request.downloaded < 0 || request.left < 0) {
-        throw std::invalid_argument("build_announce_url: uploaded, downloaded and left must not be negative");
-    }
+    
 
    
     std::string url = base;
@@ -143,7 +141,7 @@ std::string build_announce_url(const announce_request& request) {
 }
 
 // What we get back 
-announce_response parse_announce_response(std::string_view body) {
+announce_response2 parse_announce_response(std::string_view body) {
     const DecodedDoc doc{std::string(body)};
     const auto root = as_dict(doc.root(), "tracker response");
 
@@ -152,9 +150,9 @@ announce_response parse_announce_response(std::string_view body) {
         throw TrackerError("tracker refused the request: " + std::string(require_string(root, "failure reason")));
     }
 
-    announce_response response;
-    response.interval = require_int(root, "interval");
-    if (response.interval <= 0) {
+    announce_response2 response;
+    response.interval2 = require_int(root, "interval");
+    if (response.interval2 <= 0) {
         throw ParseError("'interval' must be greater than 0");
     }
 
@@ -168,12 +166,12 @@ announce_response parse_announce_response(std::string_view body) {
         for (std::size_t i = 0; i < compact.size(); i += 6) {
             PeerInfo peer = compact_peer(compact.substr(i, 6));
             if (peer.port != 0) {                          
-                response.peers.push_back(std::move(peer));
+                response.peers2.push_back(std::move(peer));
             }
         }
     } else if (bencode::holds_list(peers)) {
         for (const bencode::bview entry : bencode::get_list(peers)) {
-            response.peers.push_back(dictionary_peer(entry));
+            response.peers2.push_back(dictionary_peer(entry));
         }
     } else {
         throw ParseError("'peers' must be a string (compact) or a list (dictionaries)");
@@ -182,7 +180,7 @@ announce_response parse_announce_response(std::string_view body) {
 }
 
 // The whole round trip
-announce_response announce(const announce_request& request) {
+announce_response2 announce2(const announce_request& request) {
     const std::string url = build_announce_url(request);   
     const std::string body = http_get(url);                
     return parse_announce_response(body);                  

@@ -1,8 +1,8 @@
-#include "bt/sha1.hpp"
+#include "torrent/sha1.hpp"
 
 #include <openssl/evp.h>
 
-#include "bt/metainfo.hpp"
+#include "torrent/metainfo.hpp"
 
 namespace bt {
 

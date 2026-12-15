@@ -1,4 +1,4 @@
-#include "bt/metainfo.hpp"
+#include "torrent/metainfo.hpp"
 
 #include <cstring>
 #include <fstream>
@@ -8,8 +8,8 @@
 #include <system_error>
 #include <utility>
 
-#include "bt/bencode_util.hpp"
-#include "bt/sha1.hpp"
+#include "bencoding/bencode_util.hpp"
+#include "torrent/sha1.hpp"
 
 namespace bt {
 
@@ -80,12 +80,12 @@ metainfo parse_owned(std::string bytes) {
     }
 
     const std::string_view pieces = require_string(info, "pieces");
-    if (pieces.empty() || pieces.size() % kHashSize != 0) {
+    if (pieces.empty() || pieces.size() % 20 != 0) {
         throw ParseError("'pieces' length must be a non-zero multiple of 20 (got " + std::to_string(pieces.size()) + ")");
     }
-    meta.piece_hashes.resize(pieces.size() / kHashSize);
+    meta.piece_hashes.resize(pieces.size() / 20);
     for (std::size_t i = 0; i < meta.piece_hashes.size(); ++i) {
-        std::memcpy(meta.piece_hashes[i].data(), pieces.data() + i * kHashSize, kHashSize);
+        std::memcpy(meta.piece_hashes[i].data(), pieces.data() + i * 20, 20);
     }
 
     //Single-file ("length") or multi-file ("files"): exactly one of them.

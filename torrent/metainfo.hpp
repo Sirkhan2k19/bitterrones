@@ -23,6 +23,14 @@
 #include "common/types.hpp"
 
 namespace bt {
+ // Added by Cole, needed for reading and writing in storage.cpp.
+ // A single-file torrent has one entry.
+ // Added an offset for more files joined together (Jerome)   
+struct FileEntry {
+    std::vector<std::string> path;   // "path" list; for a single-file torrent: { name }
+    std::int64_t length = 0;         // "length/file size" in bytes
+    std::int64_t offset = 0;         // where this file starts when all files are joined in order
+};
 
 struct metainfo {
     std::string announce_url;
@@ -40,15 +48,6 @@ struct metainfo {
      
     std::vector<FileEntry> files;
 };
-// Added by Cole, needed for reading and writing in storage.cpp.
-    // A single-file torrent has one entry.
-    // Added an offset for more files joined together (Jerome)
-struct FileEntry {
-    std::vector<std::string> path;   // "path" list; for a single-file torrent: { name }
-    std::int64_t length = 0;         // "length/file size" in bytes
-    std::int64_t offset = 0;         // where this file starts when all files are joined in order
-};
-
 
 
 // Reads and parses a .torrent file.

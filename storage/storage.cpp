@@ -20,7 +20,13 @@ storage::storage(const metainfo& info, std::string download_dir) {
     uint64_t pos = 0;
 
     for (auto& f : info.files) {
-        std::filesystem::path full_path = dir / f.path;
+        std::filesystem::path full_path = dir;
+        if (!info.single_file) {
+            full_path /= info.name;            // multi-file torrents: everything goes in a folder named after the torrent
+        }
+        for (const std::string& part : f.path) {
+            full_path /= part;                 // add each folder and file name in turn
+        }
         std::filesystem::create_directories(full_path.parent_path());
 
         int fd = ::open(full_path.c_str(), O_RDWR | O_CREAT, 0644);

@@ -11,7 +11,8 @@
 
 #include <cstddef>
 #include <vector>
-
+#include <string>
+#include <string_view>
 #include "common/types.hpp"
 
 namespace bt {

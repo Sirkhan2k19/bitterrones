@@ -32,13 +32,17 @@ struct announce_request {
 };
 
 struct announce_response {
-    std::chrono::seconds interval{1800}; // seconds to wait between regular announces
+    std::chrono::seconds interval{1800}; 
     std::vector<net::endpoint> peers;
+};
+struct announce_response2 {
+    std::int64_t interval2 = 0;          // seconds to wait between regular announces   
+    std::vector<PeerInfo> peers2;         // from either the dictionary list or the compact string
 };
 
 // What we send
 // A new random peer id: Make one per download.
-peer_id make_peer_id();
+peer_id make_peer_id2();
 
 // Escapes raw bytes for a URL query.
 std::string percent_encode(std::string_view bytes);
@@ -48,9 +52,10 @@ std::string build_announce_url(const announce_request& request);
 
 // What we get back
 // Decodes a tracker response body. Accepts compact and dictionary peer lists.
-announce_response parse_announce_response(std::string_view body);
+announce_response2 parse_announce_response(std::string_view body);
 // Sends one HTTP announce to url and returns the tracker's reply.
 // Throws on any failure (network error, "failure reason", bad reply).
 rt::task<announce_response> announce(std::string url, announce_request request);
+announce_response2 announce2(const announce_request& request);
 
 }  // namespace bt

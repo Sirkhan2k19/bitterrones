@@ -8,9 +8,9 @@
 #include <string>
 #include <string_view>
 
-#include "bt/metainfo.hpp"
-#include "bt/sha1.hpp"
-#include "bt/tracker.hpp"
+#include "torrent/metainfo.hpp"
+#include "torrent/sha1.hpp"
+#include "tracker/tracker.hpp"
 
 int main(int argc, char* argv[]) {
     if (argc < 2) {
@@ -32,31 +32,31 @@ int main(int argc, char* argv[]) {
     }
 
     try {
-        const bt::TorrentMeta meta = bt::parse_torrent_file(argv[1]);
+        const bt::metainfo meta = bt::parse_torrent_file(argv[1]);
 
-        bt::AnnounceRequest request;
-        request.announce_url = meta.announce;
+        bt::announce_request request;
+        request.announce_url = meta.announce_url;
         request.info_hash = meta.info_hash;
-        request.peer_id = bt::make_peer_id();
+        request.my_id = bt::make_peer_id2();
         request.port = static_cast<std::uint16_t>(port);
         request.left = meta.total_length;              // nothing downloaded yet
-        request.event = bt::AnnounceEvent::started;
+        request.event = bt::announce_event::started;
 
         std::cout << "torrent:    " << meta.name << '\n'
                   << "info hash:  " << bt::to_hex(meta.info_hash) << '\n'
-                  << "peer id:    " << std::string(request.peer_id.begin(), request.peer_id.end()) << '\n'
+                  << "peer id:    " << std::string(request.my_id.begin(), request.my_id.end()) << '\n'
                   << "GET         " << bt::build_announce_url(request) << "\n\n";
 
-        const bt::AnnounceResponse response = bt::announce(request);
-        std::cout << "interval:   " << response.interval << " s\n"
-                  << "peers:      " << response.peers.size() << '\n';
-        for (const auto& peer : response.peers) {
+        const bt::announce_response2 response = bt::announce2(request);
+        std::cout << "interval:   " << response.interval2 << " s\n"
+                  << "peers:      " << response.peers2.size() << '\n';
+        for (const auto& peer : response.peers2) {
             std::cout << "  " << peer.ip << ':' << peer.port << '\n';
         }
 
         if (!keep) {
-            request.event = bt::AnnounceEvent::stopped;
-            bt::announce(request);
+            request.event = bt::announce_event::stopped;
+            bt::announce2(request);
             std::cout << "\nsent event=stopped\n";
         }
     } catch (const bt::Error& e) {

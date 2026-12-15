@@ -7,7 +7,9 @@
 #include <array>
 #include <cstdint>
 #include <vector>
-
+#include <stdexcept>
+#include <string>
+#include <cstddef>
 namespace bt {
 
 using sha1_hash = std::array<unsigned char, 20>;
