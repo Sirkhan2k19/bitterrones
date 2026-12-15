@@ -10,15 +10,15 @@
 
 namespace bt {
 
-using sha1_hash = std::array<std::uint8_t, 20>;
-using peer_id = std::array<std::uint8_t, 20>;
+using sha1_hash = std::array<unsigned char, 20>;
+using peer_id = std::array<unsigned char, 20>;
 using bitfield = std::vector<bool>;  // one entry per piece, true = has it
 
 // One block of a piece.
 struct block_request {
-    std::uint32_t piece_index = 0;
-    std::uint32_t offset = 0;
-    std::uint32_t length = 0;
+    unsigned int piece_index = 0;
+    unsigned int offset = 0;
+    unsigned int length = 0;
 };
 
 }  // namespace bt

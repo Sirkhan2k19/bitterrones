@@ -14,7 +14,6 @@
 #include "runtime/io.hpp"
 #include "runtime/log.hpp"
 
-#define MAX_MSG_LEN 16384
 
 using namespace std::chrono_literals;
 
@@ -154,7 +153,6 @@ namespace bt
     }
     rt::task<> send_message(const net::socket &s, peer_message message)
     {
-        unsigned int id;
         std::span<const std::byte> sendBuff;
         header m;
         switch (message.type)
@@ -186,8 +184,9 @@ namespace bt
             break;
 
         case message_type::have:
-            m.len = htonl(1);
-            m.id = 3;
+        {
+            m.len = htonl(5);
+            m.id = 4;
             sendBuff = std::span{(std::byte *)&m, 5};
             int index = htonl(message.block.piece_index);
             co_await rt::write_all(s, sendBuff);
@@ -196,61 +195,28 @@ namespace bt
             co_await rt::write_all(s, sendBuff);
 
             break;
+        }
 
         case message_type::bitfield:
-            unsigned long size = (message.pieces.size() + 7) / 8;
+        {
+            std::size_t size = (message.pieces.size() + 7) / 8;
 
-            bitFied *pBF = (bitFied *)malloc(size);
-
-            int byte = 0;
-            for (int i = 0; i < size; i++)
-            {
-                int bit = i % 8;
-                if (bit == 0)
-                {
-                    pBF[byte].b0 = message.pieces[i];
-                }
-                else if (bit == 1)
-                {
-                    pBF[byte].b1 = message.pieces[i];
-                }
-                else if (bit == 2)
-                {
-                    pBF[byte].b2 = message.pieces[i];
-                }
-                else if (bit == 3)
-                {
-                    pBF[byte].b3 = message.pieces[i];
-                }
-                else if (bit == 4)
-                {
-                    pBF[byte].b4 = message.pieces[i];
-                }
-                else if (bit == 5)
-                {
-                    pBF[byte].b5 = message.pieces[i];
-                }
-                else if (bit == 6)
-                {
-                    pBF[byte].b6 = message.pieces[i];
-                }
-                else if (bit == 7)
-                {
-                    pBF[byte].b7 = message.pieces[i];
-                    byte++;
+            std::vector<std::byte> bits(size, std::byte{0});
+            
+            for (std::size_t i = 0; i < message.pieces.size(); i++) {
+                if (message.pieces[i]) {
+                    bits[i / 8] |= static_cast<std::byte>(0x80 >> (i % 8));
                 }
             }
-            bzero((void *)(&pBF[message.pieces.size()]), size - message.pieces.size());
 
             m.len = htonl(1 + size);
             m.id = 5;
-            sendBuff = std::span{(std::byte *)&m, 5};
+            sendBuff = std::span{(std::byte *) &m, 5};
             co_await rt::write_all(s, sendBuff);
-            sendBuff = std::span{(std::byte *)pBF, size};
+            co_await rt::write_all(s, bits);
 
-            co_await rt::write_all(s, sendBuff);
-            free(pBF);
             break;
+        }
 
         case message_type::request:
             m.len = htonl(13);
@@ -265,7 +231,7 @@ namespace bt
             break;
 
         case message_type::piece:
-            m.len = htonl(9 + message.block.length);
+            m.len = htonl(9 + message.data.size());
             m.id = 7;
             message.block.offset = htonl(message.block.offset);
             message.block.piece_index = htonl(message.block.piece_index);
@@ -273,14 +239,15 @@ namespace bt
             co_await rt::write_all(s, sendBuff);
             sendBuff = std::span{(std::byte *)&message.block, 8};
             co_await rt::write_all(s, sendBuff);
-            sendBuff = std::span{(std::byte *)&message.data, message.block.length};
-            co_await rt::write_all(s, sendBuff);
+            
+            co_await rt::write_all(s, message.data);
             break;
         case message_type::keep_alive:
             m.len = 0;
-            sendBuff = std::span{(std::byte *)&m, 1};
+            sendBuff = std::span{(std::byte *)&m, 4};
             co_await rt::write_all(s, sendBuff);
-        case message_type::cancel: // requests are answered at once, so nothing to cancel
+            break;
+        case message_type::cancel: 
             m.len = htonl(13);
             m.id = 8;
             message.block.length = htonl(message.block.length);
@@ -294,32 +261,6 @@ namespace bt
             break;
         }
     }
-    std::vector<int> choose_unchoked_peers(const std::vector<choke_candidate> &peers,
-                                           bool seeding)
-    {
-        const std::size_t UPLOAD_SLOTS = 4;
-        std::vector<int> chosen;
-
-        auto cmpFun = seeding ? [](choke_candidate a, choke_candidate b)
-        {
-            //
-            return a.last_unchoked > b.last_unchoked;
-        }
-                              : [](choke_candidate a, choke_candidate b)
-        {
-            return a.downloaded_from > b.downloaded_from;
-        };
-        std::sort(peers.begin(), peers.end(), cmpFun);
-
-        for (const choke_candidate &p : peers)
-        {
-            if (p.interested && chosen.size() < UPLOAD_SLOTS)
-            {
-                chosen.push_back(p.id);
-            }
-        }
-        return chosen;
-    }
 
     // every 30 sec
     std::vector<int> choose_unchoked_peers(const std::vector<choke_candidate> &peers,
@@ -328,18 +269,20 @@ namespace bt
         const std::size_t UPLOAD_SLOTS = 3;
         std::vector<int> chosen;
 
-        auto cmpFun = seeding ? [](choke_candidate a, choke_candidate b)
+        auto cmpFun = [seeding](choke_candidate a, choke_candidate b)
         {
-            //
-            return a.last_unchoked > b.last_unchoked;
-        }
-                              : [](choke_candidate a, choke_candidate b)
-        {
+            if (seeding) 
+            {
+                return a.uploaded_to > b.uploaded_to;
+            }
             return a.downloaded_from > b.downloaded_from;
+        
         };
-        std::sort(peers.begin(), peers.end(), cmpFun);
+        
+        std::vector<choke_candidate> sorted = peers;
+        std::sort(sorted.begin(), sorted.end(), cmpFun);
 
-        for (const choke_candidate &p : peers)
+        for (const choke_candidate &p : sorted)
         {
             if (p.interested && chosen.size() < UPLOAD_SLOTS)
             {
@@ -347,97 +290,65 @@ namespace bt
             }
         }
         bool changed = true;
-        while (changed)
+        for (int attempt = 0; attempt < 100 && changed; attempt++)
         {
-            for (const choke_candidate &p : peers)
+            for (const choke_candidate &p : sorted)
             {
 
-                if (p.unchoked || std::find(chosen.begin(), chosen.end(), p.id) == chosen.end())
+                if (!p.interested || p.unchoked || std::find(chosen.begin(), chosen.end(), p.id) != chosen.end())
                 {
                     continue;
                 }
 
-                std::default_random_engine generator;
-                double probablitty = (p.downloaded_from == 0) ? 0.75 : 0.25;
-                std::bernoulli_distribution distribution(probablitty);
+                static std::default_random_engine generator(std::random_device{}());
+                double probablity = (p.downloaded_from == 0) ? 0.75 : 0.25;
+                std::bernoulli_distribution distribution(probablity);
                 if (distribution(generator))
                 {
                     chosen.push_back(p.id);
+                    changed = false;
+                    break;
                 }
             }
         }
         return chosen;
     }
-    rt::task<peer_id> exchange_handshake(const net::socket &s,
-                                         sha1_hash info_hash, peer_id my_id,
-                                         std::chrono::milliseconds timeout)
+
+    rt::task<peer_id> exchange_handshake(const net::socket &s, sha1_hash info_hash,
+                                         peer_id my_id, std::chrono::milliseconds timeout)
     {
-        const int HANDSHAKE_LEN = 67;
-        hanshake m;
-        strncpy(m.body.pstr, "BitTorrent protocol", 19);
-        m.pstrlen = 19;
-        m.body.res = 0;
+        std::array<std::byte, HBODY_LEN> message{};
+        memcpy(&message[PROTOCOL_BYTE], PSTR, PSTR_LEN);
+        message[LENGTH_BYTE] = std::byte{PSTR_LEN};
+        
 
-        bcopy(info_hash.data(), m.body.info_hash, 20);
-        bcopy(my_id.data(), m.body.peer_id, 20);
-        std::span<const std::byte> sendBuff((std::byte *)&m, HANDSHAKE_LEN);
-        co_await rt::write_all(s, sendBuff);
-        std::array<std::byte, 1> length_byte;
-        co_await rt::read_exact(s, length_byte, timeout);
-        uint8_t plen = *(uint8_t *)length_byte.data();
-        if (plen != 19)
-        {
-            throw std::runtime_error("peer sent invalid handshake");
-        }
-        std::array<std::byte, HANDSHAKE_LEN> body;
+        memcpy(&message[HASH_BYTE], info_hash.data(), 20);
+        memcpy(&message[ID_BYTE],my_id.data(), 20);
+        
+        co_await rt::write_all(s, message, timeout);
+        
+        
+        std::array<std::byte, HBODY_LEN> body{};            
         co_await rt::read_exact(s, body, timeout);
-        hbody *recvBody = (hbody *)body.data();
-
-        if (strncmp(recvBody->pstr, "BitTorrent protocol", 19) != 0 || bcmp(recvBody->info_hash, info_hash.data(), 20) != 0)
+        
+        uint8_t plen = static_cast<uint8_t>(body[0]);
+        if (plen != PSTR_LEN)
         {
             throw std::runtime_error("peer sent invalid handshake");
         }
-        // need to check if recv peerid
+        
+        if (memcmp(&body[PROTOCOL_BYTE], PSTR, PSTR_LEN) != 0 || memcmp(&body[HASH_BYTE], info_hash.data(), 20) != 0)
+        {
+            throw std::runtime_error("peer sent invalid handshake");
+        }
+        
         peer_id ret_val;
-        bcopy(recvBody->peer_id, ret_val.data(), 20);
-
+        memcpy(ret_val.data(), &body[ID_BYTE], 20);
+        if (ret_val == my_id) {     // drop connections to self
+            throw std::runtime_error("Connection to self");
+        }
         co_return ret_val;
     }
 
-    rt::task<peer_id> recv_handshake(const net::socket &s,
-                                     sha1_hash info_hash, peer_id my_id,
-                                     std::chrono::milliseconds timeout)
-    {
-        const int HANDSHAKE_LEN = 67;
-
-        std::array<std::byte, 1> length_byte;
-        co_await rt::read_exact(s, length_byte, timeout);
-        uint8_t plen = *(uint8_t *)length_byte.data();
-        if (plen != 19)
-        {
-            throw std::runtime_error("peer sent invalid handshake");
-        }
-        std::array<std::byte, HANDSHAKE_LEN> body;
-        co_await rt::read_exact(s, body, timeout);
-        hbody *recvBody = (hbody *)body.data();
-        if (strncmp(recvBody->pstr, "BitTorrent protocol", 19) != 0 || bcmp(recvBody->info_hash, info_hash.data(), 20) != 0)
-        {
-            throw std::runtime_error("peer sent invalid handshake");
-        }
-        peer_id ret_val;
-        bcopy(recvBody->peer_id, ret_val.data(), 20);
-        // +++++++
-        hanshake m;
-        strncpy(m.body.pstr, "BitTorrent protocol", 19);
-        m.pstrlen = 19;
-        m.body.res = 0;
-
-        bcopy(info_hash.data(), m.body.info_hash, 20);
-        bcopy(my_id.data(), m.body.peer_id, 20);
-        std::span<const std::byte> sendBuff((std::byte *)&m, HANDSHAKE_LEN);
-        co_await rt::write_all(s, sendBuff);
-
-        co_return ret_val;
-    }
 
 } // namespace bt

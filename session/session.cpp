@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <deque>
 #include <exception>
 #include <random>
@@ -44,9 +45,9 @@ static peer_id make_peer_id() {
     peer_id id{};
     for (std::size_t i = 0; i < id.size(); i++) {
         if (i < prefix.size()) {
-            id[i] = static_cast<std::uint8_t>(prefix[i]);
+            id[i] = static_cast<unsigned char>(prefix[i]);
         } else {
-            id[i] = static_cast<std::uint8_t>(letters[pick(random)]);
+            id[i] = static_cast<unsigned char>(letters[pick(random)]);
         }
     }
     return id;
@@ -56,27 +57,6 @@ static peer_message simple_message(message_type type) {
     peer_message m;
     m.type = type;
     return m;
-}
-
-// Fernando: placeholder choking rule. Replace it with your algorithm (and
-// delete this definition if yours lives in your own file). It keeps peers
-// that are already unchoked, then fills up to 4 slots with interested peers.
-std::vector<int> choose_unchoked_peers(const std::vector<choke_candidate>& peers, bool seeding) {
-    (void)seeding;
-    const std::size_t UPLOAD_SLOTS = 4;
-    std::vector<int> chosen;
-
-    for (const choke_candidate& p : peers) {
-        if (p.interested && p.unchoked && chosen.size() < UPLOAD_SLOTS) {
-            chosen.push_back(p.id);
-        }
-    }
-    for (const choke_candidate& p : peers) {
-        if (p.interested && !p.unchoked && chosen.size() < UPLOAD_SLOTS) {
-            chosen.push_back(p.id);
-        }
-    }
-    return chosen;
 }
 
 // One connected peer. Shared between its own task and the tasks sending to
