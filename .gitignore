@@ -1,0 +1,3 @@
+# CMake build folders (recreated by cmake -S . -B <folder>)
+build/
+build-*/
