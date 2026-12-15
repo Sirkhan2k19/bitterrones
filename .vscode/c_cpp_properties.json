@@ -10,7 +10,24 @@
             "cStandard": "gnu17",
             "cppStandard": "c++20",
             "intelliSenseMode": "macos-clang-arm64"
-        }
+        },
+        {
+            "name": "Linux",
+            "compileCommands": "${workspaceFolder}/build/debug/compile_commands.json",
+            "includePath": [
+                "${workspaceFolder}/**"
+            ],
+            "defines": [
+                "BENCODE_FROM_CHARS_INTEGER_IMPL=swar",
+                "BENCODE_FROM_CHARS_STRING_IMPL=serial",
+                "FMT_HEADER_ONLY=1",
+                "gsl_CONFIG_DEFAULTS_VERSION=1"
+            ],
+            "compilerPath": "/usr/bin/g++",
+            "cStandard": "gnu17",
+            "cppStandard": "c++20",
+            "intelliSenseMode": "linux-gcc-x64"
+        }   
     ],
     "version": 4
 }
