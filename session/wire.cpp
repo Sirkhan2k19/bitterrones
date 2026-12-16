@@ -14,7 +14,6 @@
 #include "runtime/io.hpp"
 #include "runtime/log.hpp"
 
-
 using namespace std::chrono_literals;
 
 namespace bt
@@ -202,16 +201,18 @@ namespace bt
             std::size_t size = (message.pieces.size() + 7) / 8;
 
             std::vector<std::byte> bits(size, std::byte{0});
-            
-            for (std::size_t i = 0; i < message.pieces.size(); i++) {
-                if (message.pieces[i]) {
+
+            for (std::size_t i = 0; i < message.pieces.size(); i++)
+            {
+                if (message.pieces[i])
+                {
                     bits[i / 8] |= static_cast<std::byte>(0x80 >> (i % 8));
                 }
             }
 
             m.len = htonl(1 + size);
             m.id = 5;
-            sendBuff = std::span{(std::byte *) &m, 5};
+            sendBuff = std::span{(std::byte *)&m, 5};
             co_await rt::write_all(s, sendBuff);
             co_await rt::write_all(s, bits);
 
@@ -239,7 +240,7 @@ namespace bt
             co_await rt::write_all(s, sendBuff);
             sendBuff = std::span{(std::byte *)&message.block, 8};
             co_await rt::write_all(s, sendBuff);
-            
+
             co_await rt::write_all(s, message.data);
             break;
         case message_type::keep_alive:
@@ -247,7 +248,7 @@ namespace bt
             sendBuff = std::span{(std::byte *)&m, 4};
             co_await rt::write_all(s, sendBuff);
             break;
-        case message_type::cancel: 
+        case message_type::cancel:
             m.len = htonl(13);
             m.id = 8;
             message.block.length = htonl(message.block.length);
@@ -266,19 +267,18 @@ namespace bt
     std::vector<int> choose_unchoked_peers(const std::vector<choke_candidate> &peers,
                                            bool seeding)
     {
-        const std::size_t UPLOAD_SLOTS = 3;
+        std::size_t UPLOAD_SLOTS = seeding ? 4 : 3;
         std::vector<int> chosen;
 
         auto cmpFun = [seeding](choke_candidate a, choke_candidate b)
         {
-            if (seeding) 
+            if (seeding)
             {
-                return a.uploaded_to > b.uploaded_to;
+                return a.uploaded_to < b.uploaded_to;
             }
             return a.downloaded_from > b.downloaded_from;
-        
         };
-        
+
         std::vector<choke_candidate> sorted = peers;
         std::sort(sorted.begin(), sorted.end(), cmpFun);
 
@@ -289,7 +289,7 @@ namespace bt
                 chosen.push_back(p.id);
             }
         }
-        bool changed = true;
+        bool changed = !seeding;
         for (int attempt = 0; attempt < 100 && changed; attempt++)
         {
             for (const choke_candidate &p : sorted)
@@ -320,35 +320,33 @@ namespace bt
         std::array<std::byte, HBODY_LEN> message{};
         memcpy(&message[PROTOCOL_BYTE], PSTR, PSTR_LEN);
         message[LENGTH_BYTE] = std::byte{PSTR_LEN};
-        
 
         memcpy(&message[HASH_BYTE], info_hash.data(), 20);
-        memcpy(&message[ID_BYTE],my_id.data(), 20);
-        
+        memcpy(&message[ID_BYTE], my_id.data(), 20);
+
         co_await rt::write_all(s, message, timeout);
-        
-        
-        std::array<std::byte, HBODY_LEN> body{};            
+
+        std::array<std::byte, HBODY_LEN> body{};
         co_await rt::read_exact(s, body, timeout);
-        
+
         uint8_t plen = static_cast<uint8_t>(body[0]);
         if (plen != PSTR_LEN)
         {
             throw std::runtime_error("peer sent invalid handshake");
         }
-        
+
         if (memcmp(&body[PROTOCOL_BYTE], PSTR, PSTR_LEN) != 0 || memcmp(&body[HASH_BYTE], info_hash.data(), 20) != 0)
         {
             throw std::runtime_error("peer sent invalid handshake");
         }
-        
+
         peer_id ret_val;
         memcpy(ret_val.data(), &body[ID_BYTE], 20);
-        if (ret_val == my_id) {     // drop connections to self
+        if (ret_val == my_id)
+        { // drop connections to self
             throw std::runtime_error("Connection to self");
         }
         co_return ret_val;
     }
-
 
 } // namespace bt
