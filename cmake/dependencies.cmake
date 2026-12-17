@@ -6,7 +6,8 @@
 include(FetchContent)
 
 # No SYSTEM option below: CMake 3.25.1 (the class container) adds it to the
-# URL list and fails with "At least one entry of URL is a path".
+# URL list and fails with "At least one entry of URL is a path". The
+# set_target_properties call after FetchContent_MakeAvailable does its job.
 
 # fbdtemme/bencode calls find_package(fmt / gsl-lite / expected-lite CONFIG REQUIRED).
 # OVERRIDE_FIND_PACKAGE makes those calls pick up the copies downloaded here.
@@ -37,6 +38,11 @@ FetchContent_Declare(bencode
 )
 
 FetchContent_MakeAvailable(fmt gsl-lite expected-lite bencode)
+
+# Treat the libraries' headers as system headers, so their warnings don't
+# flood our build (the target property works on CMake 3.25.1, unlike the
+# SYSTEM option of FetchContent_Declare).
+set_target_properties(bencode fmt PROPERTIES SYSTEM TRUE)
 
 find_package(OpenSSL REQUIRED)   # SHA-1
 find_package(CURL REQUIRED)      # HTTP GET for the tracker announce

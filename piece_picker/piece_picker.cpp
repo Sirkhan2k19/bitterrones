@@ -29,7 +29,7 @@ uint32_t piece_picker::size_of_piece(uint32_t piece_idx) {
 
 // Check if peer has a piece I need
 bool piece_picker::peer_has_needed_piece(const bt::bitfield& peers_pieces) {
-    for (int i = 0; i < peers_pieces.size(); i++) {
+    for (std::size_t i = 0; i < peers_pieces.size(); i++) {
         // Peer has piece I need
         if (peers_pieces[i] && !have_[i]) {
             return true;
@@ -54,7 +54,7 @@ std::optional<bt::block_request> piece_picker::next_request(
     // Check if piece already in progress
     for (auto& [piece_idx, partial] : partial_pieces_) {
         if (peers_pieces[piece_idx]) {
-            for (int block_idx = 0; block_idx < partial.blocks.size();
+            for (std::size_t block_idx = 0; block_idx < partial.blocks.size();
                  block_idx++) {
                 if (partial.blocks[block_idx] == MISSING) {
                     return form_block_request(piece_idx, block_idx);
@@ -65,7 +65,7 @@ std::optional<bt::block_request> piece_picker::next_request(
 
     // No pieces in progress. Choose next piece
     // NOT RAREST FIRST - PICKS LOWEST PIECE PEER HAS THAT WE DONT
-    for (int i = 0; i < peers_pieces.size(); i++) {
+    for (std::size_t i = 0; i < peers_pieces.size(); i++) {
         // Peer has piece, i dont have piece, and its not already in progress
         if (peers_pieces[i] && !have_[i] && !partial_pieces_.contains(i)) {
             partial piece;

@@ -108,7 +108,7 @@ rt::task<bool> storage::verify_and_write(std::uint32_t piece_index,
     }
 
     const uint8_t* bytes = reinterpret_cast<const uint8_t*>(data.data());
-    if (!write(piece_length_ * piece_index, bytes, data.size())) {
+    if (!write(int64_t(piece_length_) * piece_index, bytes, data.size())) {
         co_return false;
     }
 
