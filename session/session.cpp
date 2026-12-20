@@ -20,6 +20,7 @@
 #include "storage/storage.hpp"
 #include "torrent/metainfo.hpp"
 #include "tracker/tracker.hpp"
+#include "tracker/udp_tracker.hpp"
 
 using namespace std::chrono_literals;
 
@@ -31,11 +32,17 @@ struct announce_response {
     std::vector<net::endpoint> peers;
 };
 
-// Calls announce2() and converts its reply for the session.
-// Blocks the event loop until the tracker answers (libcurl gives up after 30 s).
-static announce_response ask_tracker(const std::string& url, announce_request request) {
+// Announces to one tracker and converts its reply for the session.
+// udp:// trackers are awaited; HTTP(S) goes through announce2(), which blocks
+// the event loop until the tracker answers (libcurl gives up after 30 s).
+static rt::task<announce_response> ask_tracker(std::string url, announce_request request) {
     request.announce_url = url;
-    announce_response2 reply = announce2(request);
+    announce_response2 reply;
+    if (is_udp_url(url)) {
+        reply = co_await udp_announce(request);
+    } else {
+        reply = announce2(request);
+    }
 
     announce_response response;
     response.interval = std::chrono::seconds(reply.interval2);
@@ -46,7 +53,7 @@ static announce_response ask_tracker(const std::string& url, announce_request re
             response.peers.push_back(found[0]);
         }
     }
-    return response;
+    co_return response;
 }
 
 // The highest port tried when listen_port is busy (the classic BitTorrent range).
@@ -220,7 +227,7 @@ rt::task<announce_response> session::impl::announce_with_retries(announce_event 
     while (true) {
         for (const std::string& url : urls) {
             try {
-                announce_response response = ask_tracker(url, make_announce_request(event));
+                announce_response response = co_await ask_tracker(url, make_announce_request(event));
                 co_return response;
             } catch (const std::exception& e) {
                 rt::log(rt::level::warn, "tracker {} failed: {}", url, e.what());
@@ -240,7 +247,7 @@ rt::task<> session::impl::reannounce_forever() {
         co_await rt::sleep_for(std::max(announce_interval, std::chrono::seconds(60)));
         try {
             announce_response response =
-                ask_tracker(info.announce_url, make_announce_request(announce_event::none));
+                co_await ask_tracker(info.announce_url, make_announce_request(announce_event::none));
             announce_interval = response.interval;
             add_addresses(response.peers);
             start_more_peers();
@@ -252,12 +259,10 @@ rt::task<> session::impl::reannounce_forever() {
 
 rt::task<> session::impl::announce_completed() {
     try {
-        ask_tracker(info.announce_url, make_announce_request(announce_event::completed));
+        co_await ask_tracker(info.announce_url, make_announce_request(announce_event::completed));
     } catch (const std::exception& e) {
         rt::log(rt::level::warn, "completed announce failed: {}", e.what());
     }
-    // No co_await left above, so this keeps it a coroutine.
-    co_return;
 }
 
 void session::impl::add_addresses(const std::vector<net::endpoint>& addresses) {

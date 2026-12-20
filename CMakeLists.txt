@@ -27,6 +27,7 @@ find_package(Threads REQUIRED)
 
 add_library(runtime STATIC
   net/socket.cpp
+  net/udp_socket.cpp
   runtime/event_loop.cpp
   runtime/io.cpp
 )
@@ -64,6 +65,7 @@ add_library(session STATIC
   session/wire.cpp
   piece_picker/piece_picker.cpp
   storage/storage.cpp
+  tracker/udp_tracker.cpp  # needs the runtime, so it lives here rather than in bt_enc
 )
 target_link_libraries(session PUBLIC runtime bt_enc)
 

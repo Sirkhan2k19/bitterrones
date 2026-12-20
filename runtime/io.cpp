@@ -171,6 +171,42 @@ task<incoming_connection> accept(const net::socket& listener) {
     }
 }
 
+task<> send_to(const net::udp_socket& s, std::span<const std::byte> data, const net::endpoint& to,
+               std::chrono::milliseconds timeout) {
+    clock::time_point deadline = deadline_after(timeout);
+    while (true) {
+        net::io_result r = s.try_send_to(data, to);
+        if (r.status == net::io_status::ok) {
+            co_return;
+        }
+        if (r.status == net::io_status::error) {
+            throw std::system_error(r.ec, "sendto");
+        }
+        bool ready = co_await current_loop().wait_writable(s.native(), deadline);
+        if (!ready) {
+            throw timeout_error("send timed out");
+        }
+    }
+}
+
+task<std::size_t> recv_from(const net::udp_socket& s, std::span<std::byte> buffer,
+                            net::endpoint& from, std::chrono::milliseconds timeout) {
+    clock::time_point deadline = deadline_after(timeout);
+    while (true) {
+        net::io_result r = s.try_recv_from(buffer, from);
+        if (r.status == net::io_status::ok) {
+            co_return r.n;
+        }
+        if (r.status == net::io_status::error) {
+            throw std::system_error(r.ec, "recvfrom");
+        }
+        bool ready = co_await current_loop().wait_readable(s.native(), deadline);
+        if (!ready) {
+            throw timeout_error("receive timed out");
+        }
+    }
+}
+
 wait_operation sleep_for(std::chrono::milliseconds duration) {
     return current_loop().sleep_until(clock::now() + duration);
 }

@@ -25,6 +25,7 @@
 #include <stdexcept>
 
 #include "net/socket.hpp"
+#include "net/udp_socket.hpp"
 #include "runtime/event_loop.hpp"
 #include "runtime/task.hpp"
 
@@ -72,6 +73,17 @@ struct incoming_connection {
 // Waits for the next incoming connection on a socket from
 // net::listen_tcp(). Only needed for seeding.
 task<incoming_connection> accept(const net::socket& listener);
+
+// Sends one UDP datagram to `to`.
+task<> send_to(const net::udp_socket& s, std::span<const std::byte> data, const net::endpoint& to,
+               std::chrono::milliseconds timeout = no_timeout);
+
+// Waits for one UDP datagram, copies it into `buffer` (cut off if larger),
+// records its sender in `from` and returns its size. Unlike the TCP reads,
+// the timeout covers the whole wait.
+task<std::size_t> recv_from(const net::udp_socket& s, std::span<std::byte> buffer,
+                            net::endpoint& from,
+                            std::chrono::milliseconds timeout = no_timeout);
 
 // Pauses this coroutine (not the whole program) for `duration`.
 wait_operation sleep_for(std::chrono::milliseconds duration);
